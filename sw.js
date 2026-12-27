@@ -1,6 +1,6 @@
 // Change VERSION whenever you publish a change, so installed phones pick it up.
 // (scripts/build_words.py does this for you when it rewrites the word list.)
-const VERSION = "4";
+const VERSION = "5";
 const PREFIX = "five-guess-";
 const CACHE_NAME = `${PREFIX}v${VERSION}`;
 const ASSETS = [

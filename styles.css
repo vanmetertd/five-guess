@@ -51,7 +51,7 @@ html, body {
 /* Keeps the white iPhone status bar text readable in the light theme */
 body::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0 0 auto 0;
   height: env(safe-area-inset-top);
   background: #121213;
@@ -64,7 +64,8 @@ body::before {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding-top: env(safe-area-inset-top);
+  /* iOS 26 blurs content just below the status bar, so sit clear of it */
+  padding-top: calc(env(safe-area-inset-top) + min(28px, env(safe-area-inset-top)));
   padding-bottom: max(8px, env(safe-area-inset-bottom));
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -497,4 +498,14 @@ body::before {
 
 @media (max-width: 350px) {
   .title-wrap h1 { font-size: 0.9rem; letter-spacing: 0.06em; }
+}
+
+.key.enter {
+  height: 56px;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+}
+
+@media (max-height: 640px) {
+  .key.enter { height: 44px; }
 }

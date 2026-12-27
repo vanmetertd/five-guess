@@ -164,7 +164,8 @@
     const rows = [
       [..."QWERTYUIOP"],
       ["SPACER", ..."ASDFGHJKL", "SPACER"],
-      ["ENTER", ..."ZXCVBNM", "BACK"],
+      [..."ZXCVBNM", "BACK"],
+      ["ENTER"],
     ];
     const rank = { absent: 1, present: 2, correct: 3 };
     const letterState = {};
@@ -188,7 +189,7 @@
         const btn = document.createElement("button");
         btn.className = "key";
         if (k === "ENTER" || k === "BACK") {
-          btn.classList.add("wide");
+          btn.classList.add(k === "ENTER" ? "enter" : "wide");
           btn.textContent = k === "ENTER" ? "ENTER" : "⌫";
           if (k === "BACK") btn.setAttribute("aria-label", "Backspace");
         } else {
