@@ -1,10 +1,10 @@
 (() => {
   "use strict";
 
-  const APP_NAME = "Five Forever";
+  const APP_NAME = "Five Guess";
   const MAX_GUESSES = 6;
   const WORD_LEN = 5;
-  const SAVE_KEY = "five-forever-save";
+  const SAVE_KEY = "five-guess-save";
 
   const ANSWERS = window.WORDLE_ANSWERS;
   const VALID_GUESSES = new Set([...ANSWERS, ...window.WORDLE_EXTRA_GUESSES]);
@@ -335,7 +335,7 @@
     const root = document.documentElement;
     const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
-    try { localStorage.setItem("five-forever-theme", next); } catch (_) {}
+    try { localStorage.setItem("five-guess-theme", next); } catch (_) {}
   });
 
   $("hintBtn").addEventListener("click", giveHint);
@@ -361,7 +361,7 @@
 
   // Restore theme
   try {
-    const savedTheme = localStorage.getItem("five-forever-theme");
+    const savedTheme = localStorage.getItem("five-guess-theme");
     if (savedTheme === "light" || savedTheme === "dark") {
       document.documentElement.setAttribute("data-theme", savedTheme);
     }
@@ -391,11 +391,11 @@
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   let tipDismissed = false;
-  try { tipDismissed = localStorage.getItem("five-forever-tip") === "off"; } catch (_) {}
+  try { tipDismissed = localStorage.getItem("five-guess-tip") === "off"; } catch (_) {}
   if (isIOS && !installed && !tipDismissed) installTip.classList.remove("hidden");
   $("closeTip").addEventListener("click", () => {
     installTip.classList.add("hidden");
-    try { localStorage.setItem("five-forever-tip", "off"); } catch (_) {}
+    try { localStorage.setItem("five-guess-tip", "off"); } catch (_) {}
   });
 
   if (load()) renderAll();

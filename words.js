@@ -1,4 +1,4 @@
-// Five Forever word lists. Rebuild with scripts/build_words.py.
+// Five Guess word lists. Rebuild with scripts/build_words.py.
 // ANSWERS: 1768 common words the puzzles are picked from.
 // EXTRA_GUESSES: 4795 more words accepted as guesses, never used as answers.
 // Extra guesses come from the SCOWL / en_US Hunspell dictionary; see NOTICE.txt.

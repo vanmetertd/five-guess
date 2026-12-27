@@ -1,4 +1,4 @@
-# Five Forever
+# Five Guess
 
 Unlimited five-letter word puzzles, as a web app you install on your iPhone. Solve one, tap **Next word**, keep going. It works offline, with no accounts and no tracking.
 
