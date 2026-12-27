@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>10-Wordle Daily</title>
+
+  <!-- PWA & iPhone Home Screen Meta Tags -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="10-Wordle" />
+  <meta name="theme-color" content="#121213" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="themeBtn" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="modeBtn" class="pill-btn" title="Switch between Daily 10 and Random 10">Daily</button>
+      </div>
+      <div class="title-wrap">
+        <h1>10-WORDLE</h1>
+        <div id="dateLabel" class="subtitle"></div>
+      </div>
+      <div class="topbar-right">
+        <button id="hintBtn" class="icon-btn" title="Reveal a letter hint" aria-label="Reveal hint">💡</button>
+        <button id="summaryBtn" class="icon-btn" title="Daily summary" aria-label="Summary">📊</button>
+      </div>
+    </header>
+
+    <div id="installTip" class="install-tip hidden">
+      <span>Install: tap <strong>Share</strong> (it may be under <strong>•••</strong>), then <strong>Add to Home Screen</strong></span>
+      <button id="closeTip" aria-label="Dismiss">✕</button>
+    </div>
+
+    <nav id="switcher" class="switcher" aria-label="Puzzle selector"></nav>
+
+    <main class="board-area">
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div id="board" class="board" aria-label="Game board"></div>
+    </main>
+
+    <footer class="keyboard-wrap">
+      <div id="keyboard" class="keyboard" aria-label="On-screen keyboard"></div>
+    </footer>
+  </div>
+
+  <!-- Summary Modal -->
+  <div id="summaryModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="summaryTitle">Daily Summary</h2>
+        <button id="closeSummary" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="summaryStats" class="stats-row"></div>
+      <div id="summaryList" class="summary-list"></div>
+      <div class="modal-actions">
+        <button id="shareBtn" class="primary-btn">Share Results</button>
+        <button id="newRandomBtn" class="secondary-btn hidden">New Random 10</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./words.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
