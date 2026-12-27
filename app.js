@@ -1,17 +1,14 @@
 (() => {
   "use strict";
 
-  const PUZZLE_COUNT = 10;
+  const APP_NAME = "Five Forever";
   const MAX_GUESSES = 6;
   const WORD_LEN = 5;
+  const SAVE_KEY = "five-forever-save";
 
-  const ANSWERS = (window.WORDLE_ANSWERS || []).map((w) => w.toUpperCase());
-  const VALID_GUESSES = new Set([
-    ...ANSWERS,
-    ...(window.WORDLE_EXTRA_GUESSES || []).map((w) => w.toUpperCase()),
-  ]);
+  const ANSWERS = window.WORDLE_ANSWERS;
+  const VALID_GUESSES = new Set([...ANSWERS, ...window.WORDLE_EXTRA_GUESSES]);
 
-  // Deterministic PRNG (Mulberry32) seeded from date string YYYY-MM-DD
   function hashSeed(str) {
     let h = 2166136261 >>> 0;
     for (let i = 0; i < str.length; i++) {
@@ -32,14 +29,6 @@
     };
   }
 
-  function getLocalDateKey() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
-
   function shuffledAnswers(seedStr) {
     const rng = mulberry32(hashSeed(seedStr));
     const pool = [...ANSWERS];
@@ -48,21 +37,6 @@
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
     return pool;
-  }
-
-  function pickRandomWords(seedStr) {
-    return shuffledAnswers(seedStr).slice(0, PUZZLE_COUNT);
-  }
-
-  // Deal the list out like a deck of cards, 10 a day, and reshuffle only when it
-  // runs out, so no daily word repeats within a cycle.
-  function pickDailyWords(dateKey) {
-    const [y, m, d] = dateKey.split("-").map(Number);
-    const day = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-    const daysPerCycle = Math.floor(ANSWERS.length / PUZZLE_COUNT);
-    const start = (day % daysPerCycle) * PUZZLE_COUNT;
-    return shuffledAnswers(`cycle-${Math.floor(day / daysPerCycle)}`)
-      .slice(start, start + PUZZLE_COUNT);
   }
 
   function evaluateGuess(guess, target) {
@@ -86,106 +60,51 @@
     return res;
   }
 
-  // State
-  let todayKey = getLocalDateKey();
-  let mode = "daily"; // "daily" | "random"
-  let activeIdx = 0;
-  let puzzles = [];
-  let toastTimer = null;
-  let summaryTimer = null;
-
   // DOM
-  const dateLabel = document.getElementById("dateLabel");
-  const modeBtn = document.getElementById("modeBtn");
-  const themeBtn = document.getElementById("themeBtn");
-  const hintBtn = document.getElementById("hintBtn");
-  const summaryBtn = document.getElementById("summaryBtn");
-  const switcherEl = document.getElementById("switcher");
-  const boardEl = document.getElementById("board");
-  const keyboardEl = document.getElementById("keyboard");
-  const toastEl = document.getElementById("toast");
-  const summaryModal = document.getElementById("summaryModal");
-  const closeSummary = document.getElementById("closeSummary");
-  const summaryTitle = document.getElementById("summaryTitle");
-  const summaryStats = document.getElementById("summaryStats");
-  const summaryList = document.getElementById("summaryList");
-  const shareBtn = document.getElementById("shareBtn");
-  const newRandomBtn = document.getElementById("newRandomBtn");
+  const $ = (id) => document.getElementById(id);
+  const boardEl = $("board");
+  const keyboardEl = $("keyboard");
+  const resultEl = $("result");
+  const toastEl = $("toast");
+  const themeBtn = $("themeBtn");
+  const statsModal = $("statsModal");
 
-  const DAILY_PREFIX = "ten-wordle-daily-";
-  const RANDOM_KEY = "ten-wordle-random";
-  const MODE_KEY = "ten-wordle-mode";
+  // State. Words are dealt like a deck of cards: the list is shuffled once and
+  // nothing repeats until every word has been played.
+  let deck = { seed: newSeed(), pos: 0 };
+  let game = null; // { word, guesses, current, status, hints }
+  let stats = { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0] };
+  let toastTimer = null;
 
-  function storageKey() {
-    return mode === "daily" ? DAILY_PREFIX + todayKey : RANDOM_KEY;
+  function newSeed() {
+    return `${Date.now()}-${Math.random()}`;
   }
 
-  function saveState() {
+  function save() {
     try {
-      localStorage.setItem(storageKey(), JSON.stringify({ activeIdx, puzzles }));
-      localStorage.setItem(MODE_KEY, mode);
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ deck, game, stats }));
     } catch (_) {}
   }
 
-  // Restores the saved set for the current mode. Returns false if there is none.
-  function restoreState(expectedWords) {
+  function load() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(storageKey()));
-      if (!parsed || !Array.isArray(parsed.puzzles)) return false;
-      if (parsed.puzzles.length !== PUZZLE_COUNT) return false;
-      // If the word list was updated, drop the old set so both phones stay in sync.
-      if (expectedWords && parsed.puzzles.some((p, i) => p.word !== expectedWords[i])) return false;
-      puzzles = parsed.puzzles;
-      activeIdx = Math.min(PUZZLE_COUNT - 1, Math.max(0, parsed.activeIdx || 0));
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (!d || !d.game || !d.deck || !d.stats) return false;
+      ({ deck, game, stats } = d);
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  function startSet(words) {
-    puzzles = words.map((word) => ({
-      word,
-      guesses: [],
-      current: "",
-      status: "playing", // "playing" | "won" | "lost"
-      hints: [], // array of { idx, letter }
-    }));
-    activeIdx = 0;
-    saveState();
-  }
-
-  function loadDailyState() {
-    const words = pickDailyWords(todayKey);
-    if (!restoreState(words)) startSet(words);
-    try {
-      Object.keys(localStorage)
-        .filter((k) => k.startsWith(DAILY_PREFIX) && k !== DAILY_PREFIX + todayKey)
-        .forEach((k) => localStorage.removeItem(k));
-      localStorage.setItem(MODE_KEY, mode);
-    } catch (_) {}
-  }
-
-  function loadRandomState() {
-    if (!restoreState()) startSet(pickRandomWords(`${Date.now()}-${Math.random()}`));
-    else saveState();
-  }
-
-  function startRandomSet() {
-    startSet(pickRandomWords(`${Date.now()}-${Math.random()}`));
+  function nextWord() {
+    const last = game && game.word;
+    if (deck.pos >= ANSWERS.length) deck = { seed: newSeed(), pos: 0 };
+    let word = shuffledAnswers(deck.seed)[deck.pos++];
+    if (word === last) word = shuffledAnswers(deck.seed)[deck.pos++];
+    game = { word, guesses: [], current: "", status: "playing", hints: [] };
+    save();
     renderAll();
-  }
-
-  // A Home Screen app can stay open for days, so check the date when it returns.
-  function rollOverIfNewDay() {
-    const now = getLocalDateKey();
-    if (now === todayKey) return;
-    todayKey = now;
-    if (mode !== "daily") return;
-    summaryModal.classList.add("hidden");
-    loadDailyState();
-    renderAll();
-    showToast("New Daily 10!");
   }
 
   function showToast(msg, ms = 1600) {
@@ -196,95 +115,63 @@
   }
 
   function renderHeader() {
-    dateLabel.textContent = mode === "daily" ? todayKey : "Random Practice";
-    modeBtn.textContent = mode === "daily" ? "Daily" : "Random";
-    newRandomBtn.classList.toggle("hidden", mode !== "random");
-    summaryTitle.textContent = mode === "daily" ? `Daily Summary (${todayKey})` : "Random Set Summary";
-  }
-
-  function renderSwitcher() {
-    switcherEl.innerHTML = "";
-    puzzles.forEach((p, idx) => {
-      const btn = document.createElement("button");
-      btn.className = "sw-btn";
-      if (idx === activeIdx) btn.classList.add("active");
-      if (p.status === "won") btn.classList.add("won");
-      else if (p.status === "lost") btn.classList.add("lost");
-      else if (p.guesses.length > 0) btn.classList.add("progress");
-      btn.textContent = String(idx + 1);
-      btn.setAttribute("aria-label", `Puzzle ${idx + 1}`);
-      btn.addEventListener("click", () => {
-        activeIdx = idx;
-        saveState();
-        renderAll();
-      });
-      switcherEl.appendChild(btn);
-    });
+    $("streakLabel").textContent = stats.played
+      ? `Solved ${stats.won} · Streak ${stats.streak}`
+      : "Unlimited play";
   }
 
   function renderBoard(animateRow = -1, popLast = false) {
-    const p = puzzles[activeIdx];
     boardEl.innerHTML = "";
     const hintMap = {};
-    p.hints.forEach((h) => { hintMap[h.idx] = h.letter; });
+    game.hints.forEach((h) => { hintMap[h.idx] = h.letter; });
 
     for (let r = 0; r < MAX_GUESSES; r++) {
       const rowEl = document.createElement("div");
       rowEl.className = "row";
-
-      const isPast = r < p.guesses.length;
-      const isCurrent = r === p.guesses.length && p.status === "playing";
-      const evals = isPast ? evaluateGuess(p.guesses[r], p.word) : null;
+      const isPast = r < game.guesses.length;
+      const isCurrent = r === game.guesses.length && game.status === "playing";
+      const evals = isPast ? evaluateGuess(game.guesses[r], game.word) : null;
 
       for (let c = 0; c < WORD_LEN; c++) {
         const tile = document.createElement("div");
         tile.className = "tile";
-
         if (isPast) {
-          tile.textContent = p.guesses[r][c];
+          tile.textContent = game.guesses[r][c];
           tile.classList.add(evals[c]);
+          tile.setAttribute("aria-label", `${game.guesses[r][c]} ${evals[c]}`);
           if (r === animateRow) {
-              tile.classList.add("flip");
-              tile.style.animationDelay = `${c * 90}ms`;
-            }
+            tile.classList.add("flip");
+            tile.style.animationDelay = `${c * 90}ms`;
+          }
         } else if (isCurrent) {
-          const ch = p.current[c];
+          const ch = game.current[c];
           if (ch) {
             tile.textContent = ch;
             tile.classList.add("filled");
-            if (popLast && c === p.current.length - 1) tile.classList.add("pop");
+            if (popLast && c === game.current.length - 1) tile.classList.add("pop");
           } else if (hintMap[c]) {
             tile.textContent = hintMap[c];
             tile.classList.add("hinted");
           }
         }
-
         rowEl.appendChild(tile);
       }
-
       boardEl.appendChild(rowEl);
     }
   }
 
   function renderKeyboard() {
     const rows = [
-      ["Q","W","E","R","T","Y","U","I","O","P"],
-      ["SPACER","A","S","D","F","G","H","J","K","L","SPACER"],
-      ["ENTER","Z","X","C","V","B","N","M","BACK"],
+      [..."QWERTYUIOP"],
+      ["SPACER", ..."ASDFGHJKL", "SPACER"],
+      ["ENTER", ..."ZXCVBNM", "BACK"],
     ];
-
     const rank = { absent: 1, present: 2, correct: 3 };
     const letterState = {};
-    const p = puzzles[activeIdx];
-
-    p.guesses.forEach((g) => {
-      const res = evaluateGuess(g, p.word);
-      for (let i = 0; i < WORD_LEN; i++) {
-        const ch = g[i];
-        if (!letterState[ch] || rank[res[i]] > rank[letterState[ch]]) {
-          letterState[ch] = res[i];
-        }
-      }
+    game.guesses.forEach((g) => {
+      evaluateGuess(g, game.word).forEach((res, i) => {
+        if (!letterState[g[i]] || rank[res] > rank[letterState[g[i]]]) letterState[g[i]] = res;
+      });
     });
 
     keyboardEl.innerHTML = "";
@@ -303,6 +190,7 @@
         if (k === "ENTER" || k === "BACK") {
           btn.classList.add("wide");
           btn.textContent = k === "ENTER" ? "ENTER" : "⌫";
+          if (k === "BACK") btn.setAttribute("aria-label", "Backspace");
         } else {
           btn.textContent = k;
           if (letterState[k]) btn.classList.add(letterState[k]);
@@ -314,165 +202,132 @@
     });
   }
 
+  // When a word is finished, the result and Next button cover the keyboard.
+  function renderResult() {
+    const done = game.status !== "playing";
+    resultEl.classList.toggle("hidden", !done);
+    keyboardEl.classList.toggle("covered", done);
+    if (!done) return;
+    $("resultText").textContent = game.status === "won"
+      ? `Solved in ${game.guesses.length}/${MAX_GUESSES}!`
+      : `The word was ${game.word}`;
+  }
+
   function renderAll(animateRow = -1) {
     renderHeader();
-    renderSwitcher();
     renderBoard(animateRow);
     renderKeyboard();
+    renderResult();
   }
 
   function shakeCurrentRow() {
-    const p = puzzles[activeIdx];
-    const rowEl = boardEl.children[p.guesses.length];
+    const rowEl = boardEl.children[game.guesses.length];
     if (!rowEl) return;
     rowEl.classList.remove("shake");
     void rowEl.offsetWidth;
     rowEl.classList.add("shake");
   }
 
+  function finish(won) {
+    game.status = won ? "won" : "lost";
+    stats.played++;
+    if (won) {
+      stats.won++;
+      stats.streak++;
+      stats.best = Math.max(stats.best, stats.streak);
+      stats.dist[game.guesses.length - 1]++;
+    } else {
+      stats.streak = 0;
+    }
+  }
+
   function handleKey(key) {
-    const p = puzzles[activeIdx];
-    if (p.status !== "playing") {
-      if (key === "ENTER") {
-        let next = puzzles.findIndex((x, i) => i > activeIdx && x.status === "playing");
-        if (next === -1) next = puzzles.findIndex((x) => x.status === "playing");
-        if (next !== -1) {
-          activeIdx = next;
-          saveState();
-          renderAll();
-        } else {
-          openSummary();
-        }
-      }
+    if (game.status !== "playing") {
+      if (key === "ENTER") nextWord();
       return;
     }
-
     if (key === "BACK") {
-      p.current = p.current.slice(0, -1);
-      saveState();
+      game.current = game.current.slice(0, -1);
+      save();
       renderBoard();
-      return;
-    }
-
-    if (key === "ENTER") {
-      if (p.current.length < WORD_LEN) {
+    } else if (key === "ENTER") {
+      if (game.current.length < WORD_LEN) {
         shakeCurrentRow();
         showToast("Need 5 letters");
         return;
       }
-      if (!VALID_GUESSES.has(p.current)) {
+      if (!VALID_GUESSES.has(game.current)) {
         shakeCurrentRow();
         showToast("Not in word list");
         return;
       }
-
-      const guess = p.current;
-      p.guesses.push(guess);
-      p.current = "";
-      const rowIndex = p.guesses.length - 1;
-
-      const more = puzzles.some((x) => x !== p && x.status === "playing");
-      const nextTip = more ? " · ENTER for next" : "";
-      if (guess === p.word) {
-        p.status = "won";
-        showToast(`Solved in ${p.guesses.length}/${MAX_GUESSES}!${nextTip}`, 2600);
-      } else if (p.guesses.length >= MAX_GUESSES) {
-        p.status = "lost";
-        showToast(`Word was ${p.word}${nextTip}`, 3200);
-      }
-
-      saveState();
-      renderAll(rowIndex);
-
-      if (puzzles.every((x) => x.status !== "playing")) {
-        clearTimeout(summaryTimer);
-        summaryTimer = setTimeout(openSummary, 1600);
-      }
-      return;
-    }
-
-    if (/^[A-Z]$/.test(key) && p.current.length < WORD_LEN) {
-      p.current += key;
-      saveState();
+      const guess = game.current;
+      game.guesses.push(guess);
+      game.current = "";
+      if (guess === game.word) finish(true);
+      else if (game.guesses.length >= MAX_GUESSES) finish(false);
+      save();
+      renderAll(game.guesses.length - 1);
+    } else if (/^[A-Z]$/.test(key) && game.current.length < WORD_LEN) {
+      game.current += key;
+      save();
       renderBoard(-1, true);
     }
   }
 
   function giveHint() {
-    const p = puzzles[activeIdx];
-    if (p.status !== "playing") return;
-
-    const solvedIdx = new Set();
-    p.guesses.forEach((g) => {
-      for (let i = 0; i < WORD_LEN; i++) {
-        if (g[i] === p.word[i]) solvedIdx.add(i);
-      }
+    if (game.status !== "playing") return;
+    const known = new Set(game.hints.map((h) => h.idx));
+    game.guesses.forEach((g) => {
+      for (let i = 0; i < WORD_LEN; i++) if (g[i] === game.word[i]) known.add(i);
     });
-    p.hints.forEach((h) => solvedIdx.add(h.idx));
-
-    const remaining = [];
-    for (let i = 0; i < WORD_LEN; i++) {
-      if (!solvedIdx.has(i)) remaining.push(i);
-    }
-
-    if (remaining.length === 0) {
+    const idx = [0, 1, 2, 3, 4].find((i) => !known.has(i));
+    if (idx === undefined) {
       showToast("All positions revealed");
       return;
     }
-
-    const idx = remaining[0];
-    p.hints.push({ idx, letter: p.word[idx] });
-    saveState();
+    game.hints.push({ idx, letter: game.word[idx] });
+    save();
     renderBoard();
-    showToast(`Hint: Letter ${idx + 1} is ${p.word[idx]}`);
+    showToast(`Hint: Letter ${idx + 1} is ${game.word[idx]}`);
   }
 
+  function openStats() {
+    const pct = stats.played ? Math.round((stats.won / stats.played) * 100) : 0;
+    const box = (n, l) => `<div class="stat-box"><div class="stat-num">${n}</div><div class="stat-lbl">${l}</div></div>`;
+    $("statsRow").innerHTML =
+      box(stats.played, "Played") + box(`${pct}%`, "Solved") + box(stats.streak, "Streak") + box(stats.best, "Best");
+    const max = Math.max(1, ...stats.dist);
+    $("distList").innerHTML = stats.dist
+      .map((n, i) => `<div class="dist-row"><span>${i + 1}</span><div class="dist-track"><div class="dist-bar" style="width:${(n / max) * 100}%"></div></div><span>${n}</span></div>`)
+      .join("");
+    statsModal.classList.remove("hidden");
+  }
+
+  const closeStats = () => statsModal.classList.add("hidden");
+
+  // Shares the colored grid, never the word itself.
   function buildShareText() {
-    const solved = puzzles.filter((p) => p.status === "won").length;
-    const header =
-      mode === "daily"
-        ? `10-Wordle Daily (${todayKey}) — ${solved}/${PUZZLE_COUNT}`
-        : `10-Wordle Random — ${solved}/${PUZZLE_COUNT}`;
-    const lines = puzzles.map((p, i) => {
-      const score =
-        p.status === "won" ? `${p.guesses.length}/6` : p.status === "lost" ? "X/6" : "…";
-      const hints = p.hints.length ? ` 💡${p.hints.length}` : "";
-      const icon = p.status === "won" ? "🟩" : p.status === "lost" ? "⬛" : "⬜";
-      return `${String(i + 1).padStart(2, "0")}. ${icon} ${score}${hints}`;
-    });
-    return `${header}\n\n${lines.join("\n")}`;
+    const icon = { correct: "🟩", present: "🟨", absent: "⬛" };
+    const score = game.status === "won" ? game.guesses.length : "X";
+    const hints = game.hints.length ? ` 💡${game.hints.length}` : "";
+    const grid = game.guesses.map((g) => evaluateGuess(g, game.word).map((r) => icon[r]).join(""));
+    return `${APP_NAME} ${score}/${MAX_GUESSES}${hints} · Streak ${stats.streak}\n\n${grid.join("\n")}`;
   }
 
-  function openSummary() {
-    const won = puzzles.filter((p) => p.status === "won").length;
-    const played = puzzles.filter((p) => p.status !== "playing").length;
-    const avg =
-      won > 0
-        ? (
-            puzzles
-              .filter((p) => p.status === "won")
-              .reduce((s, p) => s + p.guesses.length, 0) / won
-          ).toFixed(1)
-        : "—";
-
-    summaryStats.innerHTML = `
-      <div class="stat-box"><div class="stat-num">${won}/${PUZZLE_COUNT}</div><div class="stat-lbl">Solved</div></div>
-      <div class="stat-box"><div class="stat-num">${played}/${PUZZLE_COUNT}</div><div class="stat-lbl">Finished</div></div>
-      <div class="stat-box"><div class="stat-num">${avg}</div><div class="stat-lbl">Avg Guesses</div></div>
-    `;
-
-    summaryList.innerHTML = "";
-    puzzles.forEach((p, i) => {
-      const div = document.createElement("div");
-      div.className = "summary-item";
-      const wordLabel = p.status === "playing" ? "•••••" : p.word;
-      const scoreLabel =
-        p.status === "won" ? `${p.guesses.length}/6` : p.status === "lost" ? "X/6" : "—";
-      div.innerHTML = `<span>#${i + 1} <strong>${wordLabel}</strong></span><span>${scoreLabel}</span>`;
-      summaryList.appendChild(div);
-    });
-
-    summaryModal.classList.remove("hidden");
+  async function share() {
+    const text = buildShareText();
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (err) {
+      if (err && err.name === "AbortError") return; // share sheet was dismissed
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied to clipboard!");
+    } catch (_) {
+      showToast("Could not copy");
+    }
   }
 
   // Events
@@ -480,74 +335,33 @@
     const root = document.documentElement;
     const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
-    try { localStorage.setItem("ten-wordle-theme", next); } catch (_) {}
+    try { localStorage.setItem("five-forever-theme", next); } catch (_) {}
   });
 
-  modeBtn.addEventListener("click", () => {
-    if (mode === "daily") {
-      mode = "random";
-      loadRandomState();
-      renderAll();
-      showToast("Random practice mode");
-    } else {
-      mode = "daily";
-      todayKey = getLocalDateKey();
-      loadDailyState();
-      renderAll();
-      showToast("Back to Daily 10");
-    }
-  });
-
-  hintBtn.addEventListener("click", giveHint);
-  summaryBtn.addEventListener("click", openSummary);
-  closeSummary.addEventListener("click", () => summaryModal.classList.add("hidden"));
-  summaryModal.addEventListener("click", (e) => {
-    if (e.target === summaryModal) summaryModal.classList.add("hidden");
-  });
-
-  shareBtn.addEventListener("click", async () => {
-    const text = buildShareText();
-    try {
-      if (navigator.share) {
-        await navigator.share({ text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        showToast("Copied to clipboard!");
-      }
-    } catch (err) {
-      if (err && err.name === "AbortError") return; // share sheet was dismissed
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast("Copied to clipboard!");
-      } catch (__) {
-        showToast("Could not copy");
-      }
-    }
-  });
-
-  newRandomBtn.addEventListener("click", () => {
-    summaryModal.classList.add("hidden");
-    startRandomSet();
-  });
+  $("hintBtn").addEventListener("click", giveHint);
+  $("statsBtn").addEventListener("click", openStats);
+  $("closeStats").addEventListener("click", closeStats);
+  $("nextBtn").addEventListener("click", nextWord);
+  $("shareBtn").addEventListener("click", share);
+  statsModal.addEventListener("click", (e) => { if (e.target === statsModal) closeStats(); });
 
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!summaryModal.classList.contains("hidden")) {
-      if (e.key === "Escape") summaryModal.classList.add("hidden");
+    if (!statsModal.classList.contains("hidden")) {
+      if (e.key === "Escape") closeStats();
       return;
     }
     if (e.repeat && e.key !== "Backspace") return;
     if (e.key === "Enter") {
       e.preventDefault(); // stop Enter from also clicking a focused button
       handleKey("ENTER");
-    }
-    else if (e.key === "Backspace") handleKey("BACK");
+    } else if (e.key === "Backspace") handleKey("BACK");
     else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toUpperCase());
   });
 
   // Restore theme
   try {
-    const savedTheme = localStorage.getItem("ten-wordle-theme");
+    const savedTheme = localStorage.getItem("five-forever-theme");
     if (savedTheme === "light" || savedTheme === "dark") {
       document.documentElement.setAttribute("data-theme", savedTheme);
     }
@@ -569,28 +383,21 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") return;
-    rollOverIfNewDay();
-    if (swReg) swReg.update().catch(() => {});
+    if (document.visibilityState === "visible" && swReg) swReg.update().catch(() => {});
   });
-  window.addEventListener("pageshow", rollOverIfNewDay);
 
   // Tell iPhone visitors in a browser how to install.
-  const installTip = document.getElementById("installTip");
+  const installTip = $("installTip");
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   let tipDismissed = false;
-  try { tipDismissed = localStorage.getItem("ten-wordle-tip") === "off"; } catch (_) {}
+  try { tipDismissed = localStorage.getItem("five-forever-tip") === "off"; } catch (_) {}
   if (isIOS && !installed && !tipDismissed) installTip.classList.remove("hidden");
-  document.getElementById("closeTip").addEventListener("click", () => {
+  $("closeTip").addEventListener("click", () => {
     installTip.classList.add("hidden");
-    try { localStorage.setItem("ten-wordle-tip", "off"); } catch (_) {}
+    try { localStorage.setItem("five-forever-tip", "off"); } catch (_) {}
   });
 
-  try {
-    if (localStorage.getItem(MODE_KEY) === "random") mode = "random";
-  } catch (_) {}
-  if (mode === "random") loadRandomState();
-  else loadDailyState();
-  renderAll();
+  if (load()) renderAll();
+  else nextWord();
 })();

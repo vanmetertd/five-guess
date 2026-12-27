@@ -1,7 +1,7 @@
 {
-  "name": "10-Wordle Daily",
-  "short_name": "10-Wordle",
-  "description": "Play 10 synced daily five-letter Wordle puzzles offline on iPhone or desktop.",
+  "name": "Five Forever",
+  "short_name": "Five Forever",
+  "description": "Unlimited five-letter word puzzles. Works offline.",
   "id": "./",
   "scope": "./",
   "start_url": "./index.html",

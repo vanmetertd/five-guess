@@ -108,7 +108,7 @@ body::before {
   margin-top: 2px;
 }
 
-.icon-btn, .pill-btn {
+.icon-btn {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -123,14 +123,6 @@ body::before {
 
 .icon-btn {
   width: 34px;
-}
-
-.pill-btn {
-  padding: 0 9px;
-  font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .install-tip {
@@ -151,49 +143,6 @@ body::before {
   color: var(--muted);
   font-size: 1rem;
   padding: 6px;
-}
-
-.switcher {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 5px;
-  padding: 8px 10px 4px;
-  flex-shrink: 0;
-}
-
-.sw-btn {
-  height: 32px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 700;
-  font-size: 0.8rem;
-  cursor: pointer;
-  padding: 0;
-  transition: transform 0.1s ease;
-}
-
-.sw-btn.active {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
-}
-
-.sw-btn.won {
-  background: var(--correct);
-  border-color: var(--correct);
-  color: #fff;
-}
-
-.sw-btn.lost {
-  background: var(--absent);
-  border-color: var(--absent);
-  color: #fff;
-}
-
-.sw-btn.progress {
-  border-color: var(--present);
-  color: var(--present);
 }
 
 .board-area {
@@ -303,6 +252,70 @@ body::before {
   flex-shrink: 0;
 }
 
+.keyboard-wrap {
+  position: relative;
+}
+
+.keyboard.covered {
+  visibility: hidden;
+}
+
+.result {
+  position: absolute;
+  inset: 4px 14px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.result-text {
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.result .primary-btn, .result .secondary-btn {
+  flex: 0 0 auto;
+}
+
+.result .primary-btn {
+  height: 50px;
+  font-size: 1.05rem;
+}
+
+.dist-title {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.dist-row {
+  display: grid;
+  grid-template-columns: 1ch 1fr 3ch;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.dist-row span:last-child {
+  text-align: right;
+}
+
+.dist-track {
+  height: 16px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.dist-bar {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--correct);
+}
+
 .keyboard {
   display: flex;
   flex-direction: column;
@@ -399,7 +412,7 @@ body::before {
 
 .stats-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -421,29 +434,6 @@ body::before {
   font-size: 0.7rem;
   color: var(--muted);
   margin-top: 2px;
-}
-
-.summary-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.summary-item {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 0.82rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .primary-btn, .secondary-btn {
@@ -500,8 +490,6 @@ body::before {
   .key { height: 42px; }
   .keyboard { gap: 5px; }
   .topbar { padding: 4px 12px; }
-  .switcher { padding: 5px 10px 2px; }
-  .sw-btn { height: 27px; }
   .board, .row { gap: 4px; }
   .board-area { padding: 5px 12px; }
   .install-tip { padding: 2px 12px; }

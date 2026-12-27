@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#121213"/>
-  <rect x="72" y="72" width="172" height="172" rx="28" fill="#538d4e"/>
-  <rect x="268" y="72" width="172" height="172" rx="28" fill="#b59f3b"/>
-  <rect x="72" y="268" width="172" height="172" rx="28" fill="#3a3a3c"/>
-  <rect x="268" y="268" width="172" height="172" rx="28" fill="#538d4e"/>
-  <g fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="96" text-anchor="middle" dominant-baseline="central">
-    <text x="158" y="160">1</text>
-    <text x="354" y="160">0</text>
-    <text x="158" y="356">W</text>
-    <text x="354" y="356">D</text>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#121213"/><rect x="72" y="72" width="172" height="172" rx="26" fill="#538d4e"/><text x="158" y="195" font-family="Helvetica,Arial,sans-serif" font-size="106" font-weight="800" fill="#fff" text-anchor="middle">W</text><rect x="268" y="72" width="172" height="172" rx="26" fill="#b59f3b"/><text x="354" y="195" font-family="Helvetica,Arial,sans-serif" font-size="106" font-weight="800" fill="#fff" text-anchor="middle">O</text><rect x="72" y="268" width="172" height="172" rx="26" fill="#3a3a3c"/><text x="158" y="391" font-family="Helvetica,Arial,sans-serif" font-size="106" font-weight="800" fill="#fff" text-anchor="middle">R</text><rect x="268" y="268" width="172" height="172" rx="26" fill="#538d4e"/><text x="354" y="391" font-family="Helvetica,Arial,sans-serif" font-size="106" font-weight="800" fill="#fff" text-anchor="middle">D</text></svg>
