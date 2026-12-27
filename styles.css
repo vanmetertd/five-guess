@@ -64,8 +64,7 @@ body::before {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  /* iOS 26 blurs content just below the status bar, so sit clear of it */
-  padding-top: calc(env(safe-area-inset-top) + min(28px, env(safe-area-inset-top)));
+  padding-top: env(safe-area-inset-top);
   padding-bottom: max(8px, env(safe-area-inset-bottom));
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -508,4 +507,13 @@ body::before {
 
 @media (max-height: 640px) {
   .key.enter { height: 44px; }
+}
+
+/* Installed app: iOS 26 blurs content just below the status bar, so sit clear of it */
+@media (display-mode: standalone) {
+  .app { padding-top: calc(env(safe-area-inset-top) + 44px); }
+}
+
+@media (display-mode: standalone) and (max-height: 700px) {
+  .app { padding-top: calc(env(safe-area-inset-top) + 24px); }
 }
